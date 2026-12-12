@@ -14,9 +14,14 @@ class StatutCommande(str, Enum):
 class  Commande(SQLModel, table=True):
     id : int | None =Field(default=None, primary_key=True)
     article : str
+    quantite : int
+    prix_unitaire : float
+    statut : StatutCommande=StatutCommande.en_attente
+
+class  CommandeCreation(SQLModel):
+    article : str
     quantite : int =Field(gt=0)
     prix_unitaire : float= Field(gt=0)
-    statut : StatutCommande=StatutCommande.en_attente
 
 engine=create_engine("sqlite:///base.db") # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
@@ -38,7 +43,8 @@ def afficher_un_produit(commande_id: int | None=None):
                 return resultat
 
 @app.post("/commandes")
-def creer_commande(commande : Commande):
+def creer_commande(commande : CommandeCreation):
+    commande=Commande.model_validate(commande)
     with Session(engine) as session:
         session.add(commande)
         session.commit()
@@ -50,8 +56,18 @@ def modifier_statut(commande_id : int, statut: StatutCommande):
     with Session(engine) as session:
         commande=session.get(Commande, commande_id)
         if commande is None:
-            raise HTTPException (status_code=404, detail="Commande introuvable")
+            raise HTTPException(status_code=404, detail="Commande introuvable")
         commande.statut=statut
         session.commit()
         session.refresh(commande)
     return commande
+
+@app.delete("/commande/{commande_id}", status_code=204)
+def supprimer_commande(commande_id:int | None=None):
+    with Session(engine) as session:
+        commande=session.get(Commande, commande_id)
+        if commande is None:
+            raise HTTPException(status_code=404, detail="Commande Introuvable")
+        session.delete(commande)
+        session.commit()
+    
