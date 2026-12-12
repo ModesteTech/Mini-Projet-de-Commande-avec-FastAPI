@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from enum import Enum
-from sqlmodel import SQLModel,Field,Session,create_engine
+from requests import session
+from sqlmodel import SQLModel,Field,Session,create_engine,select
 
 app=FastAPI()
 
@@ -21,15 +22,20 @@ engine=create_engine("sqlite:///base.db") # connexion du code avec la base de do
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
 @app.get("/commandes")
-def commander(statut:str | None=None):
-    if statut is None:
-        return {"message":"tout les produits"}
-    else:
-        return {"message" : "commandes avec status"} 
+def lister_commander():
+    with Session(engine) as session: # ouvre une conversation avec la base de donnee
+        requete=select(Commande) #donne moi toutes les lignes de cette table
+        resultat=session.exec(requete).all() # execute la requete
+        return resultat
 
-@app.get("/salut/{nom}")
-def salutation(nom:str):
-    return {"message":f"Bonjour {nom}"}
+@app.get("/commandes/{commande_id}")
+def afficher_un_produit(commande_id: int | None=None):
+        with Session(engine) as session:
+            resultat = session.get(Commande, commande_id)
+            if resultat is None:
+                raise HTTPException (status_code=404, detail="Aucun identifiants de ce numero")
+            else:
+                return resultat
 
 @app.post("/commandes")
 def creer_commande(commande : Commande):
