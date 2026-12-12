@@ -1,6 +1,7 @@
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from enum import Enum
+from sqlmodel import SQLModel,Field,Session,create_engine
 
 app=FastAPI()
 
@@ -9,10 +10,15 @@ class StatutCommande(str, Enum):
     pret="pret"
     livre="livre"
 
-class Commande(BaseModel):
-    article:str
-    quantite:int = Field(gt=0)
-    statut:StatutCommande=StatutCommande.en_attente
+class  Commande(SQLModel, table=True):
+    id : int | None =Field(default=None, primary_key=True)
+    article : str
+    quantite : int =Field(gt=0)
+    prix_unitaire : float= Field(gt=0)
+    statut : StatutCommande=StatutCommande.en_attente
+
+engine=create_engine("sqlite:///base.db") # connexion du code avec la base de donnee
+SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
 @app.get("/commandes")
 def commander(statut:str | None=None):
@@ -26,5 +32,10 @@ def salutation(nom:str):
     return {"message":f"Bonjour {nom}"}
 
 @app.post("/commandes")
-def creer_client(client:Commande):
-    return client
+def creer_commande(commande : Commande):
+    with Session(engine) as session:
+        session.add(commande)
+        session.commit()
+        session.refresh(commande) #pour charger la commande et recuperer son id
+        return commande
+    
