@@ -33,7 +33,7 @@ def afficher_un_produit(commande_id: int | None=None):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
             if resultat is None:
-                raise HTTPException (status_code=404, detail="Aucun identifiants de ce numero")
+                raise HTTPException (status_code=404, detail="Produit Introuvable")
             else:
                 return resultat
 
@@ -44,4 +44,14 @@ def creer_commande(commande : Commande):
         session.commit()
         session.refresh(commande) #pour charger la commande et recuperer son id
         return commande
-    
+
+@app.patch("/commandes/{commande_id}/statut")
+def modifier_statut(commande_id : int, statut: StatutCommande):
+    with Session(engine) as session:
+        commande=session.get(Commande, commande_id)
+        if commande is None:
+            raise HTTPException (status_code=404, detail="Commande introuvable")
+        commande.statut=statut
+        session.commit()
+        session.refresh(commande)
+    return commande
