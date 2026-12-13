@@ -97,6 +97,19 @@ def modifier_statut(commande_id : int, statut: StatutCommande):
         session.refresh(commande)
     return commande
 
+@app.patch("/produits/{produit_id}/stock")
+def modifier_stock(produit_id : int, ajout_stock : int):
+    with Session(engine) as session:
+        produit=session.get(Produit, produit_id)
+        if produit is None:
+            raise HTTPException(status_code=404 , detail="Produit Introuvable")
+        if (produit.stock+ajout_stock<0):
+            raise HTTPException(status_code=400, detail=f"Stock Insuffisant, stock actuel : {produit.stock}")
+        produit.stock+=ajout_stock
+        session.commit()
+        session.refresh(produit)
+        return produit
+
 @app.delete("/commande/{commande_id}", status_code=204)
 def supprimer_commande(commande_id:int | None=None):
     with Session(engine) as session:
