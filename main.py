@@ -29,11 +29,13 @@ class Produit(SQLModel, table=True):
     article : str
     prix : float
     stock : int
+    actif : bool = True
 
 class ProduitCreation(SQLModel):
     article : str
     prix : float = Field(gt=0)
     stock : int =Field(ge=0)
+    actif :bool = True
 
 engine=create_engine("sqlite:///base.db") # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
@@ -46,7 +48,7 @@ def lister_commander():
         return resultat
 
 @app.get("/commandes/{commande_id}")
-def afficher_un_produit(commande_id: int | None=None):
+def afficher_une_commande(commande_id: int | None=None):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
             if resultat is None:
@@ -57,7 +59,7 @@ def afficher_un_produit(commande_id: int | None=None):
 @app.get("/produits")
 def lister_produits():
     with Session(engine) as session:
-        requete=select(Produit)
+        requete=select(Produit).where(Produit.actif==True)
         produits=session.exec(requete).all()
         return produits
 
@@ -67,15 +69,16 @@ def creer_commande(commande : CommandeCreation):
         produit=session.get(Produit,commande.produit_id)
         if produit is None:
             raise HTTPException(status_code=404, detail="Produit Introuvable")
-        elif(commande.quantite>produit.stock):
+        if not produit.actif:
+            raise HTTPException(status_code=409, detail="Produit Indisponible a la commande")
+        if(commande.quantite>produit.stock):
             raise HTTPException(status_code=400, detail=f"Stock limitee a {produit.stock} articles")
-        else:
-            nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix )
-            session.add(nouvelle_commande)
-            produit.stock-=nouvelle_commande.quantite
-            session.commit()
-            session.refresh(nouvelle_commande) #pour charger la commande et recuperer son id
-            return nouvelle_commande
+        nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix )
+        session.add(nouvelle_commande)
+        produit.stock-=nouvelle_commande.quantite
+        session.commit()
+        session.refresh(nouvelle_commande) #pour charger la commande et recuperer son id
+        return nouvelle_commande
 
 @app.post("/produits")
 def ajouter_produits(produit_in : ProduitCreation):
@@ -97,6 +100,30 @@ def modifier_statut(commande_id : int, statut: StatutCommande):
         session.refresh(commande)
     return commande
 
+@app.patch("/produits/{produit_id}/stock")
+def modifier_stock(produit_id : int, ajout_stock : int):
+    with Session(engine) as session:
+        produit=session.get(Produit, produit_id)
+        if produit is None:
+            raise HTTPException(status_code=404 , detail="Produit Introuvable")
+        if (produit.stock+ajout_stock<0):
+            raise HTTPException(status_code=400, detail=f"Stock Insuffisant, stock actuel : {produit.stock}")
+        produit.stock+=ajout_stock
+        session.commit()
+        session.refresh(produit)
+        return produit
+
+@app.patch("/produits/{produit_id}/actif")
+def modifier_actif(produit_id : int, actif : bool):
+    with Session(engine) as session:
+        produit=session.get(Produit,produit_id)
+        if produit is None:
+            raise HTTPException(status_code=404, detail="Produit Introuvable")
+        produit.actif=actif
+        session.commit()
+        session.refresh()
+        return produit
+
 @app.delete("/commande/{commande_id}", status_code=204)
 def supprimer_commande(commande_id:int | None=None):
     with Session(engine) as session:
@@ -106,12 +133,15 @@ def supprimer_commande(commande_id:int | None=None):
         session.delete(commande)
         session.commit()
 
-@app.delete("/produit/{produit_id}", status_code=204)
-def supprimer_produit(produit_id:int | None=None):
+@app.delete("/produits/{produit_id}", status_code=204)
+def supprimer_produit(produit_id:int):
     with Session(engine) as session:
         produit=session.get(Produit, produit_id)
         if produit is None:
-            raise HTTPException(status_code=404, detail="Commande Introuvable")
+            raise HTTPException(status_code=404, detail="Produit Introuvable")
+        commande=session.exec(select(Commande).where(Commande.produit_id==produit_id)).first()
+        if commande is not None:
+            raise HTTPException(status_code=409 , detail="Ce Produit a ete commande : Voulez vous le desactiver a la place ?")
         session.delete(produit)
         session.commit()
     
