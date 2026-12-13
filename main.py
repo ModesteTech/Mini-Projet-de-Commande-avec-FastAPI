@@ -105,4 +105,13 @@ def supprimer_commande(commande_id:int | None=None):
             raise HTTPException(status_code=404, detail="Commande Introuvable")
         session.delete(commande)
         session.commit()
+
+@app.delete("/produit/{produit_id}", status_code=204)
+def supprimer_produit(produit_id:int | None=None):
+    with Session(engine) as session:
+        produit=session.get(Produit, produit_id)
+        if produit is None:
+            raise HTTPException(status_code=404, detail="Commande Introuvable")
+        session.delete(produit)
+        session.commit()
     
