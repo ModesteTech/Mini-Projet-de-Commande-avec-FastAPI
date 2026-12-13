@@ -1,0 +1,3 @@
+- Lister les produits : Le commercant doit voir actifs et inactifs, le client seulement les actifs (A faire avec les roles)
+- Condition de concurrence : Deux commandes simultannees sur le dernier article
+- Migrations : la base est supprimee a chaques changement de structure
