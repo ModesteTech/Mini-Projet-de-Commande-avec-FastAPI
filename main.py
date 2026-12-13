@@ -15,15 +15,14 @@ class StatutCommande(str, Enum):
 
 class Commande(SQLModel, table=True):
     id : int | None =Field(default=None, primary_key=True)
-    article : str
     quantite : int
     prix_unitaire : float
     statut : StatutCommande=StatutCommande.en_attente
+    produit_id: int =Field(foreign_key="produit.id")
 
 class CommandeCreation(SQLModel):
-    article : str
+    produit_id : int
     quantite : int =Field(gt=0)
-    prix_unitaire : float= Field(gt=0)
 
 class Produit(SQLModel, table=True):
     id : int | None=Field(default=None, primary_key=True)
@@ -64,12 +63,19 @@ def lister_produits():
 
 @app.post("/commandes")
 def creer_commande(commande : CommandeCreation):
-    commande=Commande.model_validate(commande)
     with Session(engine) as session:
-        session.add(commande)
-        session.commit()
-        session.refresh(commande) #pour charger la commande et recuperer son id
-        return commande
+        produit=session.get(Produit,commande.produit_id)
+        if produit is None:
+            raise HTTPException(status_code=404, detail="Produit Introuvable")
+        elif(commande.quantite>produit.stock):
+            raise HTTPException(status_code=400, detail=f"Stock limitee a {produit.stock} articles")
+        else:
+            nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix )
+            session.add(nouvelle_commande)
+            produit.stock-=nouvelle_commande.quantite
+            session.commit()
+            session.refresh(nouvelle_commande) #pour charger la commande et recuperer son id
+            return nouvelle_commande
 
 @app.post("/produits")
 def ajouter_produits(produit_in : ProduitCreation):
