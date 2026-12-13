@@ -1,10 +1,22 @@
-import code
-
+import os
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from enum import Enum
 from requests import session
 from sqlmodel import SQLModel,Field,Session,create_engine,select
+from pwdlib import PasswordHash
+
+load_dotenv()
+
+def hasher_mot_de_passe(mot_de_passe):
+    hacheur=PasswordHash.recommended() #  Choisit l'algorithme recommande Argon2
+    empreinte=hacheur.hash(mot_de_passe)
+    return empreinte
+
+def verifier_mot_de_passe(mot_de_passe,empreinte):
+    hacheur=PasswordHash.recommended() 
+    return hacheur.verify(mot_de_passe,empreinte)
 
 app=FastAPI()
 
@@ -37,7 +49,32 @@ class ProduitCreation(SQLModel):
     stock : int =Field(ge=0)
     actif :bool = True
 
-engine=create_engine("sqlite:///base.db") # connexion du code avec la base de donnee
+class RoleUtilisateur(str, Enum):
+    Commercant = "commercant"
+    Livreur = "livreur"
+    Client = "client"
+
+class Utilisateur(SQLModel, table=True):
+    id : int | None=Field(default=None, primary_key=True)
+    nom : str
+    email : str = Field(unique=True, index=True) #index pour eviter que ca aille fouiller toute la base mais saute et tombe directement sur la bonne ligne 
+    mot_de_passe_hash : str
+    role : RoleUtilisateur = RoleUtilisateur.Client
+
+class UtilisateurCreation(SQLModel):
+    nom : str
+    email : str = Field(unique=True)
+    mot_de_passe : str
+    role : RoleUtilisateur = RoleUtilisateur.Client
+
+class UtilisateurPublic(SQLModel):
+    nom : str
+    email : str
+    role : RoleUtilisateur
+
+
+
+engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
 @app.get("/commandes")
@@ -144,4 +181,16 @@ def supprimer_produit(produit_id:int):
             raise HTTPException(status_code=409 , detail="Ce Produit a ete commande : Voulez vous le desactiver a la place ?")
         session.delete(produit)
         session.commit()
-    
+
+@app.post("/inscription", response_model=UtilisateurPublic)
+def inscription(utilisateur : UtilisateurCreation):
+    with Session(engine) as session:
+        existant=session.exec(select(Utilisateur).where(Utilisateur.email==utilisateur.email)).first()
+        if existant is not None:
+            raise HTTPException(status_code=402, detail="Cet email existe deja")
+        mot_de_passe_hacher=hasher_mot_de_passe(utilisateur.mot_de_passe)
+        nouvelle_utilisateur=Utilisateur(nom=utilisateur.nom, email=utilisateur.email, mot_de_passe_hash=mot_de_passe_hacher, role=utilisateur.role)
+        session.add(nouvelle_utilisateur)
+        session.commit()
+        session.refresh(nouvelle_utilisateur)
+    return nouvelle_utilisateur
