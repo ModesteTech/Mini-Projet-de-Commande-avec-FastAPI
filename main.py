@@ -6,8 +6,12 @@ from enum import Enum
 from requests import session
 from sqlmodel import SQLModel,Field,Session,create_engine,select
 from pwdlib import PasswordHash
+import jwt
+from datetime import datetime,timedelta,timezone
 
 load_dotenv()
+
+SECRET_KEY=os.getenv("SECRET_KEY")
 
 def hasher_mot_de_passe(mot_de_passe):
     hacheur=PasswordHash.recommended() #  Choisit l'algorithme recommande Argon2
@@ -71,6 +75,10 @@ class UtilisateurPublic(SQLModel):
     nom : str
     email : str
     role : RoleUtilisateur
+
+class ConnexionDemande(SQLModel):
+    email: str
+    mot_de_passe: str
 
 
 
@@ -187,10 +195,26 @@ def inscription(utilisateur : UtilisateurCreation):
     with Session(engine) as session:
         existant=session.exec(select(Utilisateur).where(Utilisateur.email==utilisateur.email)).first()
         if existant is not None:
-            raise HTTPException(status_code=402, detail="Cet email existe deja")
+            raise HTTPException(status_code=409, detail="Cet email existe deja") #action incompatible avec l'etat actuel
         mot_de_passe_hacher=hasher_mot_de_passe(utilisateur.mot_de_passe)
         nouvelle_utilisateur=Utilisateur(nom=utilisateur.nom, email=utilisateur.email, mot_de_passe_hash=mot_de_passe_hacher, role=utilisateur.role)
         session.add(nouvelle_utilisateur)
         session.commit()
         session.refresh(nouvelle_utilisateur)
     return nouvelle_utilisateur
+
+@app.post("/connexion")
+def connexion(utilisateur : ConnexionDemande):
+    with Session(engine) as session:
+        existant=session.exec(select(Utilisateur).where(Utilisateur.email==utilisateur.email)).first()
+        if existant is None or not verifier_mot_de_passe(utilisateur.mot_de_passe,existant.mot_de_passe_hash) :
+            raise HTTPException(status_code=401, detail="Identifiants incorrects") # 401 tu n'es pas authentifie
+        contenu ={
+                    "sub" : str(existant.id),
+                    "role" : existant.role.value,
+                    "exp" : datetime.now(timezone.utc)+timedelta(minutes=30)
+                }
+        jeton=jwt.encode(contenu, SECRET_KEY, algorithm="HS256")
+        return {"access_token" : jeton, "token_type":"bearer"}
+jeton="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2Iiwicm9sZSI6ImNsaWVudCIsImV4cCI6MTc5NzI0Njg2NX0.YuOLXqtRGdGTo7Cc_YeFaoNDD7gKfjGhz5m4gegeC4g"
+print("\n",jwt.decode(jeton, options={"verify_signature":False}),"\n")
