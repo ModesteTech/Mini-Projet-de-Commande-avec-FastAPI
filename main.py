@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException,Depends
 from pydantic import BaseModel
 from enum import Enum
 from requests import session
@@ -8,10 +8,13 @@ from sqlmodel import SQLModel,Field,Session,create_engine,select
 from pwdlib import PasswordHash
 import jwt
 from datetime import datetime,timedelta,timezone
+from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 
 load_dotenv()
 
 SECRET_KEY=os.getenv("SECRET_KEY")
+schema = OAuth2PasswordBearer(tokenUrl="connexion") # lis le jeton dans l'en tete et dis a fastapi ou se connecte 
+
 
 def hasher_mot_de_passe(mot_de_passe):
     hacheur=PasswordHash.recommended() #  Choisit l'algorithme recommande Argon2
@@ -21,6 +24,18 @@ def hasher_mot_de_passe(mot_de_passe):
 def verifier_mot_de_passe(mot_de_passe,empreinte):
     hacheur=PasswordHash.recommended() 
     return hacheur.verify(mot_de_passe,empreinte)
+
+def utilisateur_courant(jeton: str=Depends(schema)):
+    try:
+        contenu=jwt.decode(jeton,SECRET_KEY, algorithms=["HS256"]) #verifie la signature et l'expiration
+    except jwt.PyJWKError:
+        raise HTTPException(status_code=401, detail="Jeton invalide ou expire")
+    with Session(engine) as session:
+        utilisateur=session.get(Utilisateur, contenu["sub"])
+        if utilisateur is None:
+            raise HTTPException(status_code=401, detail="Compte Introuvable")
+        return utilisateur
+
 
 app=FastAPI()
 
@@ -76,11 +91,9 @@ class UtilisateurPublic(SQLModel):
     email : str
     role : RoleUtilisateur
 
-class ConnexionDemande(SQLModel):
+class DemandeConnexion(SQLModel):
     email: str
     mot_de_passe: str
-
-
 
 engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
@@ -204,10 +217,10 @@ def inscription(utilisateur : UtilisateurCreation):
     return nouvelle_utilisateur
 
 @app.post("/connexion")
-def connexion(utilisateur : ConnexionDemande):
+def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
     with Session(engine) as session:
-        existant=session.exec(select(Utilisateur).where(Utilisateur.email==utilisateur.email)).first()
-        if existant is None or not verifier_mot_de_passe(utilisateur.mot_de_passe,existant.mot_de_passe_hash) :
+        existant=session.exec(select(Utilisateur).where(Utilisateur.email==formulaire.username)).first()
+        if existant is None or not verifier_mot_de_passe(formulaire.password,existant.mot_de_passe_hash) :
             raise HTTPException(status_code=401, detail="Identifiants incorrects") # 401 tu n'es pas authentifie
         contenu ={
                     "sub" : str(existant.id),
@@ -216,5 +229,7 @@ def connexion(utilisateur : ConnexionDemande):
                 }
         jeton=jwt.encode(contenu, SECRET_KEY, algorithm="HS256")
         return {"access_token" : jeton, "token_type":"bearer"}
-jeton="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2Iiwicm9sZSI6ImNsaWVudCIsImV4cCI6MTc5NzI0Njg2NX0.YuOLXqtRGdGTo7Cc_YeFaoNDD7gKfjGhz5m4gegeC4g"
-print("\n",jwt.decode(jeton, options={"verify_signature":False}),"\n")
+
+@app.get("/moi", response_model=UtilisateurPublic)
+def moi(utilisateur: Utilisateur=Depends(utilisateur_courant)):
+    return utilisateur

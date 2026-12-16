@@ -1,5 +1,5 @@
 from sqlmodel import Session
-from main import engine, Produit
+from main import engine, Produit, Utilisateur
 
 produits = [
     Produit(article="Telephone", prix=65000,stock=15),
