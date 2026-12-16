@@ -6,3 +6,5 @@
 - Apres un delai ecoule les requetes ne sont plus prises en comptes et renvoient une erreur (reconnexion apres 30 minutes)
 - Seul les commercants peuvent regarder la liste des produits les clients doivemt aussi pouvoir le faire
 - Tout les clients ont acces aux meme donnees elle ne sont pas filtres
+- Le commercant gere les trois statuts hors le statut livre est reserve au client (Plus tard il faudrait que minimum deux(le client et soit le livreur ou le commercant) confirme la livraison aveant de mettre statut_definitif livre) 
+- 

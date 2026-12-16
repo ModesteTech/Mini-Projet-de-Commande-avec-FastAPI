@@ -46,6 +46,11 @@ def client_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
         raise HTTPException(status_code=403, detail="Reserves aux clients")
     return utilisateur
 
+def livreur_requis(utilisateur: Utilisateur=Depends(utilisateur_courant)):
+    if utilisateur.role != RoleUtilisateur.Livreur:
+        raise HTTPException(status_code=403, detail="Reserves aux Livreur")
+    return utilisateur
+
 app=FastAPI()
 
 class StatutCommande(str, Enum):
@@ -123,7 +128,7 @@ def afficher_une_commande(commande_id: int | None=None):
             else:
                 return resultat
 
-@app.get("/produits", dependencies=[Depends(commercant_requis)])
+@app.get("/produits", dependencies=[Depends(utilisateur_courant)])
 def lister_produits():
     with Session(engine) as session:
         requete=select(Produit).where(Produit.actif==True)
@@ -238,7 +243,3 @@ def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
                 }
         jeton=jwt.encode(contenu, SECRET_KEY, algorithm="HS256")
         return {"access_token" : jeton, "token_type":"bearer"}
-
-@app.get("/moi", response_model=UtilisateurPublic)
-def moi(utilisateur: Utilisateur=Depends(utilisateur_courant)):
-    return utilisateur
