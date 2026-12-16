@@ -36,6 +36,11 @@ def utilisateur_courant(jeton: str=Depends(schema)):
             raise HTTPException(status_code=401, detail="Compte Introuvable")
         return utilisateur
 
+def commercant_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
+    if utilisateur.role != RoleUtilisateur.Commercant:
+        raise HTTPException(status_code=403, detail="Reserves aux commercant")
+    return utilisateur
+
 
 app=FastAPI()
 
@@ -114,7 +119,7 @@ def afficher_une_commande(commande_id: int | None=None):
             else:
                 return resultat
 
-@app.get("/produits")
+@app.get("/produits", dependencies=[Depends(commercant_requis)])
 def lister_produits():
     with Session(engine) as session:
         requete=select(Produit).where(Produit.actif==True)
@@ -138,7 +143,7 @@ def creer_commande(commande : CommandeCreation):
         session.refresh(nouvelle_commande) #pour charger la commande et recuperer son id
         return nouvelle_commande
 
-@app.post("/produits")
+@app.post("/produits", dependencies=[Depends(commercant_requis)])
 def ajouter_produits(produit_in : ProduitCreation):
     produit=Produit.model_validate(produit_in)
     with Session(engine) as session:
@@ -147,7 +152,7 @@ def ajouter_produits(produit_in : ProduitCreation):
         session.refresh(produit)
     return produit
 
-@app.patch("/commandes/{commande_id}/statut")
+@app.patch("/commandes/{commande_id}/statut", dependencies=[Depends(commercant_requis)])
 def modifier_statut(commande_id : int, statut: StatutCommande):
     with Session(engine) as session:
         commande=session.get(Commande, commande_id)
@@ -158,7 +163,7 @@ def modifier_statut(commande_id : int, statut: StatutCommande):
         session.refresh(commande)
     return commande
 
-@app.patch("/produits/{produit_id}/stock")
+@app.patch("/produits/{produit_id}/stock", dependencies=[Depends(commercant_requis)])
 def modifier_stock(produit_id : int, ajout_stock : int):
     with Session(engine) as session:
         produit=session.get(Produit, produit_id)
@@ -171,7 +176,7 @@ def modifier_stock(produit_id : int, ajout_stock : int):
         session.refresh(produit)
         return produit
 
-@app.patch("/produits/{produit_id}/actif")
+@app.patch("/produits/{produit_id}/actif", dependencies=[Depends(commercant_requis)])
 def modifier_actif(produit_id : int, actif : bool):
     with Session(engine) as session:
         produit=session.get(Produit,produit_id)
@@ -179,7 +184,7 @@ def modifier_actif(produit_id : int, actif : bool):
             raise HTTPException(status_code=404, detail="Produit Introuvable")
         produit.actif=actif
         session.commit()
-        session.refresh()
+        session.refresh(produit)
         return produit
 
 @app.delete("/commande/{commande_id}", status_code=204)
@@ -191,7 +196,7 @@ def supprimer_commande(commande_id:int | None=None):
         session.delete(commande)
         session.commit()
 
-@app.delete("/produits/{produit_id}", status_code=204)
+@app.delete("/produits/{produit_id}", status_code=204, dependencies=[Depends(commercant_requis)])
 def supprimer_produit(produit_id:int):
     with Session(engine) as session:
         produit=session.get(Produit, produit_id)

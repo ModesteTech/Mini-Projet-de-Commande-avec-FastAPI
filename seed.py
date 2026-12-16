@@ -1,5 +1,5 @@
 from sqlmodel import Session
-from main import engine, Produit, Utilisateur
+from main import engine, Produit, Utilisateur, hasher_mot_de_passe
 
 produits = [
     Produit(article="Telephone", prix=65000,stock=15),
@@ -11,6 +11,16 @@ produits = [
     Produit(article="Desktop", prix=105000,stock=0)
 ]
 
+mot_de_passe_hash=hasher_mot_de_passe("1111")
+mot_de_passe_hash0=hasher_mot_de_passe("0000")
+
+
+utilisateurs = [
+    Utilisateur(nom="ETO'O",mot_de_passe_hash=mot_de_passe_hash, email="eto'o@gmail.com" ),
+    Utilisateur(nom="Messi",mot_de_passe_hash=mot_de_passe_hash0, email="messi@gmail.com", role="commercant")
+]
+
 with Session(engine) as session:
     session.add_all(produits)
+    session.add_all(utilisateurs)
     session.commit()

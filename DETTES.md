@@ -3,3 +3,5 @@
 - Migrations : la base est supprimee a chaques changement de structure
 - Contraintes sur le mot de passe a mettre avant le deploiement
 - valider le format de l'email, et le mettre en minuscules à l'inscription
+- Apres un delai ecoule les requetes ne sont plus prises en comptes et renvoient une erreur (reconnexion apres 30 minutes)
+-
