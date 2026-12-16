@@ -128,10 +128,13 @@ def afficher_une_commande(commande_id: int | None=None):
             else:
                 return resultat
 
-@app.get("/produits", dependencies=[Depends(utilisateur_courant)])
-def lister_produits():
+@app.get("/produits")
+def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
     with Session(engine) as session:
-        requete=select(Produit).where(Produit.actif==True)
+        if utilisateur.role == RoleUtilisateur.Client or RoleUtilisateur.Livreur:
+            requete=select(Produit).where(Produit.actif==True)
+        if utilisateur.role == RoleUtilisateur.Commercant:
+            requete=select(Produit)
         produits=session.exec(requete).all()
         return produits
 
