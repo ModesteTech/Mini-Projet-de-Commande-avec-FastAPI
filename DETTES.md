@@ -4,4 +4,5 @@
 - Contraintes sur le mot de passe a mettre avant le deploiement
 - valider le format de l'email, et le mettre en minuscules à l'inscription
 - Apres un delai ecoule les requetes ne sont plus prises en comptes et renvoient une erreur (reconnexion apres 30 minutes)
--
+- Seul les commercants peuvent regarder la liste des produits les clients doivemt aussi pouvoir le faire
+- Tout les clients ont acces aux meme donnees elle ne sont pas filtres

@@ -41,6 +41,10 @@ def commercant_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
         raise HTTPException(status_code=403, detail="Reserves aux commercant")
     return utilisateur
 
+def client_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
+    if utilisateur.role != RoleUtilisateur.Client:
+        raise HTTPException(status_code=403, detail="Reserves aux clients")
+    return utilisateur
 
 app=FastAPI()
 
@@ -103,14 +107,14 @@ class DemandeConnexion(SQLModel):
 engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
-@app.get("/commandes")
+@app.get("/commandes", dependencies=[Depends(client_requis)])
 def lister_commander():
     with Session(engine) as session: # ouvre une conversation avec la base de donnee
         requete=select(Commande) #donne moi toutes les lignes de cette table
         resultat=session.exec(requete).all() # execute la requete
         return resultat
 
-@app.get("/commandes/{commande_id}")
+@app.get("/commandes/{commande_id}", dependencies=[Depends(client_requis)])
 def afficher_une_commande(commande_id: int | None=None):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
@@ -126,7 +130,7 @@ def lister_produits():
         produits=session.exec(requete).all()
         return produits
 
-@app.post("/commandes")
+@app.post("/commandes", dependencies=[Depends(client_requis)])
 def creer_commande(commande : CommandeCreation):
     with Session(engine) as session:
         produit=session.get(Produit,commande.produit_id)
@@ -187,7 +191,7 @@ def modifier_actif(produit_id : int, actif : bool):
         session.refresh(produit)
         return produit
 
-@app.delete("/commande/{commande_id}", status_code=204)
+@app.delete("/commande/{commande_id}", status_code=204, dependencies=[Depends(client_requis)])
 def supprimer_commande(commande_id:int | None=None):
     with Session(engine) as session:
         commande=session.get(Commande, commande_id)
