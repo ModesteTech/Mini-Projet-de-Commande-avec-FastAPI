@@ -1,7 +1,7 @@
 import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException,Depends
-from pydantic import BaseModel
+from pydantic import BaseModel,EmailStr
 from enum import Enum
 from requests import session
 from sqlmodel import SQLModel,Field,Session,create_engine,select
@@ -91,23 +91,23 @@ class RoleUtilisateur(str, Enum):
 class Utilisateur(SQLModel, table=True):
     id : int | None=Field(default=None, primary_key=True)
     nom : str
-    email : str = Field(unique=True, index=True) #index pour eviter que ca aille fouiller toute la base mais saute et tombe directement sur la bonne ligne 
+    email : EmailStr = Field(unique=True, index=True) #index pour eviter que ca aille fouiller toute la base mais saute et tombe directement sur la bonne ligne 
     mot_de_passe_hash : str
     role : RoleUtilisateur = RoleUtilisateur.Client
 
 class UtilisateurCreation(SQLModel):
     nom : str
-    email : str = Field(unique=True)
+    email : EmailStr = Field(unique=True)
     mot_de_passe : str
     role : RoleUtilisateur = RoleUtilisateur.Client
 
 class UtilisateurPublic(SQLModel):
     nom : str
-    email : str
+    email : EmailStr
     role : RoleUtilisateur
 
 class DemandeConnexion(SQLModel):
-    email: str
+    email: EmailStr
     mot_de_passe: str
 
 class CommandesResponse(SQLModel):
@@ -121,18 +121,20 @@ engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
 @app.get("/commandes", response_model= list[CommandesResponse])
-def lister_commander(utilisateur : Utilisateur = Depends(client_requis)):
+def lister_commander(utilisateur : Utilisateur = Depends(utilisateur_courant)):
     with Session(engine) as session: # ouvre une conversation avec la base de donnee
-        requete=select(Commande).where(Commande.client_id == utilisateur.id) #donne moi toutes les lignes de cette table correspondants a l'utilisateur connecte
+        requete=select(Commande)
+        if utilisateur.role != RoleUtilisateur.Commercant:
+            requete=select(Commande).where(Commande.client_id == utilisateur.id) #donne moi toutes les lignes de cette table correspondants a l'utilisateur connecte
         resultat=session.exec(requete).all() # execute la requete
     return resultat
 
-@app.get("/commandes/{commande_id}", dependencies=[Depends(client_requis)])
-def afficher_une_commande(commande_id: int | None=None):
+@app.get("/commandes/{commande_id}", dependencies=[Depends(client_requis)], response_model=CommandesResponse)
+def afficher_une_commande(commande_id: int | None=None, utilisateur: Utilisateur = Depends(utilisateur_courant)):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
-            if resultat is None:
-                raise HTTPException (status_code=404, detail="Produit Introuvable")
+            if resultat is None or (utilisateur.role != RoleUtilisateur.Commercant and Commande.client_id != utilisateur.id):
+                raise HTTPException (status_code=404, detail="Commande Introuvable")
             else:
                 return resultat
 
@@ -229,21 +231,23 @@ def supprimer_produit(produit_id:int):
 
 @app.post("/inscription", response_model=UtilisateurPublic)
 def inscription(utilisateur : UtilisateurCreation):
+    email=utilisateur.email.strip().lower()
     with Session(engine) as session:
-        existant=session.exec(select(Utilisateur).where(Utilisateur.email==utilisateur.email)).first()
+        existant=session.exec(select(Utilisateur).where(Utilisateur.email==email)).first()
         if existant is not None:
             raise HTTPException(status_code=409, detail="Cet email existe deja") #action incompatible avec l'etat actuel
         mot_de_passe_hacher=hasher_mot_de_passe(utilisateur.mot_de_passe)
-        nouvelle_utilisateur=Utilisateur(nom=utilisateur.nom, email=utilisateur.email, mot_de_passe_hash=mot_de_passe_hacher, role=utilisateur.role)
-        session.add(nouvelle_utilisateur)
+        nouvel_utilisateur=Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hacher, role=utilisateur.role)
+        session.add(nouvel_utilisateur)
         session.commit()
-        session.refresh(nouvelle_utilisateur)
-    return nouvelle_utilisateur
+        session.refresh(nouvel_utilisateur)
+    return nouvel_utilisateur
 
 @app.post("/connexion")
 def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
     with Session(engine) as session:
-        existant=session.exec(select(Utilisateur).where(Utilisateur.email==formulaire.username)).first()
+        email=formulaire.username.strip().lower()
+        existant=session.exec(select(Utilisateur).where(Utilisateur.email==email)).first()
         if existant is None or not verifier_mot_de_passe(formulaire.password,existant.mot_de_passe_hash) :
             raise HTTPException(status_code=401, detail="Identifiants incorrects") # 401 tu n'es pas authentifie
         contenu ={
