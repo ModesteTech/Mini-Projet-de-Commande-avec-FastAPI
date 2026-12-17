@@ -60,6 +60,7 @@ class StatutCommande(str, Enum):
 
 class Commande(SQLModel, table=True):
     id : int | None =Field(default=None, primary_key=True)
+    client_id : int=Field(foreign_key="utilisateur.id")
     quantite : int
     prix_unitaire : float
     statut : StatutCommande=StatutCommande.en_attente
@@ -109,15 +110,22 @@ class DemandeConnexion(SQLModel):
     email: str
     mot_de_passe: str
 
+class CommandesResponse(SQLModel):
+    quantite : int
+    prix_unitaire : float
+    statut : StatutCommande
+    produit_id : int
+   
+ 
 engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
 
-@app.get("/commandes", dependencies=[Depends(client_requis)])
-def lister_commander():
+@app.get("/commandes", response_model= list[CommandesResponse])
+def lister_commander(utilisateur : Utilisateur = Depends(client_requis)):
     with Session(engine) as session: # ouvre une conversation avec la base de donnee
-        requete=select(Commande) #donne moi toutes les lignes de cette table
+        requete=select(Commande).where(Commande.client_id == utilisateur.id) #donne moi toutes les lignes de cette table correspondants a l'utilisateur connecte
         resultat=session.exec(requete).all() # execute la requete
-        return resultat
+    return resultat
 
 @app.get("/commandes/{commande_id}", dependencies=[Depends(client_requis)])
 def afficher_une_commande(commande_id: int | None=None):
@@ -131,15 +139,14 @@ def afficher_une_commande(commande_id: int | None=None):
 @app.get("/produits")
 def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
     with Session(engine) as session:
-        if utilisateur.role == RoleUtilisateur.Client or RoleUtilisateur.Livreur:
+        requete=select(Produit)
+        if utilisateur.role != RoleUtilisateur.Commercant:
             requete=select(Produit).where(Produit.actif==True)
-        if utilisateur.role == RoleUtilisateur.Commercant:
-            requete=select(Produit)
         produits=session.exec(requete).all()
         return produits
 
-@app.post("/commandes", dependencies=[Depends(client_requis)])
-def creer_commande(commande : CommandeCreation):
+@app.post("/commandes")
+def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(utilisateur_courant)):
     with Session(engine) as session:
         produit=session.get(Produit,commande.produit_id)
         if produit is None:
@@ -148,7 +155,7 @@ def creer_commande(commande : CommandeCreation):
             raise HTTPException(status_code=409, detail="Produit Indisponible a la commande")
         if(commande.quantite>produit.stock):
             raise HTTPException(status_code=400, detail=f"Stock limitee a {produit.stock} articles")
-        nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix )
+        nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix,client_id=utilisateur.id )
         session.add(nouvelle_commande)
         produit.stock-=nouvelle_commande.quantite
         session.commit()
