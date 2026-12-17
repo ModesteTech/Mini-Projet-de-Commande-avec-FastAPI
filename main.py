@@ -124,7 +124,7 @@ SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=
 def lister_commander(utilisateur : Utilisateur = Depends(utilisateur_courant)):
     with Session(engine) as session: # ouvre une conversation avec la base de donnee
         requete=select(Commande)
-        if utilisateur.role != RoleUtilisateur.Commercant:
+        if (utilisateur.role != RoleUtilisateur.Commercant and utilisateur.role != RoleUtilisateur.Livreur ):
             requete=select(Commande).where(Commande.client_id == utilisateur.id) #donne moi toutes les lignes de cette table correspondants a l'utilisateur connecte
         resultat=session.exec(requete).all() # execute la requete
     return resultat
@@ -148,7 +148,7 @@ def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
         return produits
 
 @app.post("/commandes")
-def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(utilisateur_courant)):
+def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(client_requis)):
     with Session(engine) as session:
         produit=session.get(Produit,commande.produit_id)
         if produit is None:
@@ -208,7 +208,7 @@ def modifier_actif(produit_id : int, actif : bool):
         session.refresh(produit)
         return produit
 
-@app.delete("/commande/{commande_id}", status_code=204, dependencies=[Depends(client_requis)])
+@app.delete("/commande/{commande_id}", status_code=204, dependencies=[Depends(utilisateur_courant)])
 def supprimer_commande(commande_id:int | None=None):
     with Session(engine) as session:
         commande=session.get(Commande, commande_id)

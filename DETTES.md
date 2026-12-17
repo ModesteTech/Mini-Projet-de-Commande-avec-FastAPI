@@ -7,4 +7,5 @@
 - e rôle est choisi à l'inscription : n'importe qui peut se déclarer commerçant. À retirer avant tout déploiement.
 - 'inscription avec un email déjà pris révèle l'existence d'un compte.
 - quand l'email n'existe pas, ta route répond tout de suite, alors qu'avec un email existant, le calcul Argon2 prend un moment. Un attaquant qui mesure le temps de réponse peut deviner quels emails ont un compte, même avec un message identique.
-- 
+- Le livreur ne voit aucune commande (à ajouter : voir les commandes « prêtes », avec un refus par défaut pour les rôles imprévus)
+- Le client n'a pas besion de voir actif true dans la liste des produits disponibles

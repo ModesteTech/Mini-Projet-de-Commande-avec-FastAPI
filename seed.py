@@ -13,11 +13,13 @@ produits = [
 
 mot_de_passe_hash=hasher_mot_de_passe("1111")
 mot_de_passe_hash0=hasher_mot_de_passe("0000")
+mot_de_passe_hash1=hasher_mot_de_passe("1234")
 
 
 utilisateurs = [
     Utilisateur(nom="ETO'O",mot_de_passe_hash=mot_de_passe_hash, email="eto'o@gmail.com" ),
-    Utilisateur(nom="Messi",mot_de_passe_hash=mot_de_passe_hash0, email="messi@gmail.com", role="commercant")
+    Utilisateur(nom="Messi",mot_de_passe_hash=mot_de_passe_hash0, email="messi@gmail.com", role="commercant"),
+    Utilisateur(nom="Livreur",mot_de_passe_hash=mot_de_passe_hash1, email="livreur@gmail.com", role="livreur")
 ]
 
 with Session(engine) as session:
