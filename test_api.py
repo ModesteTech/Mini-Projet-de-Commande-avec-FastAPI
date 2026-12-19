@@ -1,8 +1,118 @@
 from fastapi.testclient import TestClient
 from main import app
+import pytest
 
 client = TestClient(app)
 
 def test_connexion_sans_compte():
     reponse = client.post("/connexion",data={"username": "inconnu@gmail.com", "password": "nimportequoi"})
     assert reponse.status_code == 401 # ceci doit etre vrai sinon le test echoue
+
+def test_inscription():
+    reponse = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste@gmail.com", "mot_de_passe":"1234"})
+    assert reponse.status_code == 201
+    assert reponse.json()["email"] == "modeste@gmail.com" # response.json() lit le corp de la reponse comme un dictionnaire
+    assert "mot_de_passe_hash" not in reponse.json()
+
+def test_inscription_doublon():
+    donnees={"nom":"Junior", "email":"JUNIOR@GMAIL.COM", "mot_de_passe":"1234"}
+    reponse = client.post("/inscription", json=donnees)
+    assert reponse.status_code == 201
+    assert reponse.json()["email"] == 'junior@gmail.com'
+
+    donnees["email"]="Junior@gmail.com"
+    reponse = client.post("/inscription", json=donnees)
+    assert reponse.status_code == 409
+
+def test_connexion():
+    client.post("/inscription", json={"nom":"Arthur", "email":"arthur@gmail.com", "mot_de_passe":"12345678",})
+    reponse = client.post("/connexion", data={"username":"arthur@gmail.com", "password":"12345678",})
+    assert reponse.status_code == 200
+    jeton=reponse.json()["access_token"]
+
+    moi=client.get("/moi", headers={"Authorization":f"Bearer {jeton}"})
+    assert moi.status_code == 200
+    assert moi.json()["email"] == "arthur@gmail.com"
+
+    sans_jeton=client.get("/moi")
+    assert sans_jeton.status_code == 401
+
+def entetes_pour(email, role=None): # Pour eviter d'ecrire plusieurs fonctions inscrire et connecter
+    donnees={"nom":"Test", "email":email, "mot_de_passe":"12345678"}
+    if role:
+        donnees["role"]=role
+    client.post("/inscription",json=donnees)
+    reponse = client.post("/connexion", data={"username":email, "password":"12345678"})
+    return {"Authorization": f"Bearer {reponse.json()['access_token']}"}
+
+def test_un_client_ne_voit_pas_la_commande_un_autre():
+    X = entetes_pour("X@gmail.com","commercant")
+    reponse = client.post('/produits', headers=X, json={"article":"Phone", "prix":55000, "stock":5})
+    assert reponse.status_code == 201
+    assert reponse.json()["actif"] == True
+    produit_id = reponse.json()["id"]
+
+    A = entetes_pour("A@gmail.com")
+    reponse = client.post("/commandes", headers=A, json={"produit_id":produit_id, "quantite":1})
+    assert reponse.status_code == 201
+    id_commandeA=reponse.json()["id"]
+
+    B = entetes_pour("B@gmail.com")
+    reponse = client.get(f"/commandes/{id_commandeA}", headers=B)
+    assert reponse.status_code == 404
+    assert reponse.json()["detail"] == "Commande Introuvable"
+    inconnu = client.get("/commandes/9", headers=B)
+    assert reponse.status_code == 404
+    assert inconnu.json() == reponse.json()
+
+    reponse = client.get("/commandes", headers=A)
+    assert reponse.status_code == 200
+    assert len(reponse.json()) == 1
+
+def test_ajout_stock_et_client_commande():
+    #Commercant cree un produit de stock =2
+    X = entetes_pour("X@gmail.com","commercant")
+    produit = client.post('/produits', headers=X, json={"article":"Laptop", "prix":505000, "stock":2})
+    assert produit.status_code == 201
+    id_produit = produit.json()['id']
+
+    #Client en commande 5
+    A = entetes_pour("A@gmail.com")
+    demande = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":5})
+    assert demande.status_code == 400
+    assert demande.json()["detail"] == f"Stock limitee a {produit.json()["stock"]} articles"
+
+    #Commercant complete ce produit a 1000
+    ajout = 1000 - produit.json()['stock']
+    reponse = client.patch(f"/produits/{id_produit}/stock", headers=X, params={"produit_id":id_produit, "ajout_stock":ajout}) #"produit":id_produit n'est pas obligatoire comme il est deja dans les parametres de requetes
+    assert reponse.status_code == 200
+    assert reponse.json()["id"] == id_produit
+
+    #Client demande 999 de ce produit
+    demande = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":999})
+    assert demande.status_code == 201
+    assert demande.json()["prix_unitaire"] == 505000
+
+    # Commercant verifie le reste =1
+    reponse = client.get('/produits', headers=X)
+    assert reponse.status_code == 200
+    for produit in reponse.json():
+        if produit["id"] == id_produit:
+            assert produit["stock"] == 1
+
+@pytest.mark.parametrize("role",["client","livreur"]) #Pour faire deux test a la fois a la fois
+def test_gestion_stock_et_actifs(role):
+    X = entetes_pour("X@gmail.com","commercant")
+    produit = client.post('/produits', headers=X, json ={"article":"Frigo", "prix":105000, "stock":10})
+    assert produit.status_code == 201
+    id_produit = produit.json()["id"]
+
+    user = entetes_pour(f"{role}@gmail.com", role)
+
+    reponse = client.patch(f"/produits/{id_produit}/stock", headers=user,params={"produit_id":id_produit, "ajout_stock":50})
+    assert reponse.status_code == 403
+    assert produit.json()["stock"] == 10
+
+    reponse = client.patch(f"/produits/{id_produit}/actif", headers=user,params={"produit_id":id_produit, "actif":False})
+    assert reponse.status_code == 403
+    assert produit.json()["actif"] == True
