@@ -129,11 +129,11 @@ def lister_commander(utilisateur : Utilisateur = Depends(utilisateur_courant)):
         resultat=session.exec(requete).all() # execute la requete
     return resultat
 
-@app.get("/commandes/{commande_id}", dependencies=[Depends(client_requis)], response_model=CommandesResponse)
+@app.get("/commandes/{commande_id}", response_model=CommandesResponse)
 def afficher_une_commande(commande_id: int | None=None, utilisateur: Utilisateur = Depends(utilisateur_courant)):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
-            if resultat is None or (utilisateur.role != RoleUtilisateur.Commercant and Commande.client_id != utilisateur.id):
+            if resultat is None or Commande.client_id != utilisateur.id:
                 raise HTTPException (status_code=404, detail="Commande Introuvable")
             else:
                 return resultat
@@ -147,7 +147,7 @@ def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
         produits=session.exec(requete).all()
         return produits
 
-@app.post("/commandes")
+@app.post("/commandes", status_code=201)
 def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(client_requis)):
     with Session(engine) as session:
         produit=session.get(Produit,commande.produit_id)
@@ -164,7 +164,7 @@ def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depe
         session.refresh(nouvelle_commande) #pour charger la commande et recuperer son id
         return nouvelle_commande
 
-@app.post("/produits", dependencies=[Depends(commercant_requis)])
+@app.post("/produits", dependencies=[Depends(commercant_requis)], status_code=201)
 def ajouter_produits(produit_in : ProduitCreation):
     produit=Produit.model_validate(produit_in)
     with Session(engine) as session:
@@ -208,13 +208,20 @@ def modifier_actif(produit_id : int, actif : bool):
         session.refresh(produit)
         return produit
 
-@app.delete("/commande/{commande_id}", status_code=204, dependencies=[Depends(utilisateur_courant)])
-def supprimer_commande(commande_id:int | None=None):
+@app.delete("/commandes/{commande_id}", status_code=204)
+def supprimer_commande(commande_id:int, utilisateur : Utilisateur = Depends(utilisateur_courant)):
+    if utilisateur.role not in (RoleUtilisateur.Client, RoleUtilisateur.Commercant):
+        raise HTTPException(status_code=403, detail="Vous n'avez pas les droits")
     with Session(engine) as session:
         commande=session.get(Commande, commande_id)
-        if commande is None:
+        if commande is None or (utilisateur.role == RoleUtilisateur.Client and commande.client_id != utilisateur.id):
             raise HTTPException(status_code=404, detail="Commande Introuvable")
+        if commande.statut != StatutCommande.en_attente:
+            raise HTTPException(status_code=409, detail="Vous ne pouvez plus supprimer cette commande")
         session.delete(commande)
+        produit = session.get(Produit,commande.produit_id)
+        if produit is not None:
+            produit.stock += commande.quantite
         session.commit()
 
 @app.delete("/produits/{produit_id}", status_code=204, dependencies=[Depends(commercant_requis)])
@@ -229,7 +236,7 @@ def supprimer_produit(produit_id:int):
         session.delete(produit)
         session.commit()
 
-@app.post("/inscription", response_model=UtilisateurPublic)
+@app.post("/inscription", response_model=UtilisateurPublic, status_code=201)
 def inscription(utilisateur : UtilisateurCreation):
     email=utilisateur.email.strip().lower()
     with Session(engine) as session:
@@ -257,3 +264,7 @@ def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
                 }
         jeton=jwt.encode(contenu, SECRET_KEY, algorithm="HS256")
         return {"access_token" : jeton, "token_type":"bearer"}
+
+@app.get("/moi", dependencies=[Depends(utilisateur_courant)])
+def moi(utilisateur: Utilisateur = Depends(utilisateur_courant)):
+    return utilisateur
