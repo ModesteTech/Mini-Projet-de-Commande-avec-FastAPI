@@ -135,8 +135,7 @@ def afficher_une_commande(commande_id: int, utilisateur: Utilisateur = Depends(u
             resultat = session.get(Commande, commande_id)
             if resultat is None or (utilisateur.role == RoleUtilisateur.Client and Commande.client_id != utilisateur.id):
                 raise HTTPException (status_code=404, detail="Commande Introuvable")
-            else:
-                return resultat
+        return resultat
 
 @app.get("/produits")
 def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
@@ -146,6 +145,17 @@ def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
             requete=select(Produit).where(Produit.actif==True)
         produits=session.exec(requete).all()
         return produits
+
+@app.get("/produits/{produit_id}")
+def afficher_un_produit(produit_id : int, utilisateur : Utilisateur = Depends(utilisateur_courant) ):
+    with Session(engine) as session:
+        requete=session.get(Produit, produit_id)
+        if requete is None:
+            raise HTTPException(status_code=404, detail="Produit Introuvable")
+        if utilisateur.role != RoleUtilisateur.Commercant:
+            if not requete.actif:
+                raise HTTPException(status_code=404, detail="Produit Introuvable")
+        return requete
 
 @app.post("/commandes", status_code=201)
 def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(client_requis)):
@@ -216,7 +226,9 @@ def supprimer_commande(commande_id:int, utilisateur : Utilisateur = Depends(util
         commande=session.get(Commande, commande_id)
         if commande is None or (utilisateur.role == RoleUtilisateur.Client and commande.client_id != utilisateur.id):
             raise HTTPException(status_code=404, detail="Commande Introuvable")
-        if commande.statut != StatutCommande.en_attente:
+        if commande.statut == StatutCommande.livre:
+            raise HTTPException(status_code=409, detail="Cette commande est deja livree")
+        if (utilisateur.role == RoleUtilisateur.Client and commande.statut != StatutCommande.en_attente):
             raise HTTPException(status_code=409, detail="Vous ne pouvez plus supprimer cette commande")
         session.delete(commande)
         produit = session.get(Produit,commande.produit_id)

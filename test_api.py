@@ -116,3 +116,27 @@ def test_gestion_stock_et_actifs(role):
     reponse = client.patch(f"/produits/{id_produit}/actif", headers=user,params={"produit_id":id_produit, "actif":False})
     assert reponse.status_code == 403
     assert produit.json()["actif"] == True
+
+def test_suppresion_une_commande_prete_par_le_client_et_commercant():
+    X = entetes_pour("X@gmail.com","commercant")
+    produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7})
+    assert produit.status_code == 201
+    id_produit = produit.json()["id"]
+
+    A = entetes_pour("A@gmail.com")
+    comm = client.post("/commandes", headers= A, json={"produit_id":id_produit, "quantite":3})
+    assert comm.status_code == 201
+    produit = client.get(f"/produits/{id_produit}", headers=X)
+    assert produit.json()["stock"] == 4
+    id_command = comm.json()["id"]
+
+    statut = client.patch(f"/commandes/{id_command}/statut", headers=X, params={"statut":"pret"})
+    assert statut.status_code == 200
+    comm = client.get(f"/commandes/{id_command}",headers=A)
+    print(comm.json())
+    assert comm.json()["statut"] == "pret"
+
+    Asupp = client.delete(f"/commandes/{id_command}", headers=A)
+    Xsupp = client.delete(f"/commandes/{id_command}", headers=X)
+    assert Asupp.status_code == 409
+    assert Xsupp.status_code == 204
