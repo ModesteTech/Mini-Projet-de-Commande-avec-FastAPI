@@ -126,6 +126,8 @@ def lister_commander(utilisateur : Utilisateur = Depends(utilisateur_courant)):
         requete=select(Commande)
         if (utilisateur.role != RoleUtilisateur.Commercant and utilisateur.role != RoleUtilisateur.Livreur ):
             requete=select(Commande).where(Commande.client_id == utilisateur.id) #donne moi toutes les lignes de cette table correspondants a l'utilisateur connecte
+        if (utilisateur.role != RoleUtilisateur.Commercant and utilisateur.role != RoleUtilisateur.Client):
+            requete = select(Commande).where(Commande.statut == "pret")
         resultat=session.exec(requete).all() # execute la requete
     return resultat
 

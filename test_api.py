@@ -164,7 +164,7 @@ def test_suppresion_une_commande_en_attente_et_prete_par_le_client_et_commercant
     reponse = client.get(f"/produits/{id_produit}", headers=X)
     assert reponse.json()["stock"] == 7
 
-def test_commane_produit_innactif_et_demande_superieur_au_stock():
+def test_commande_produit_innactif_et_demande_superieur_au_stock():
     # Creation du produit
     X = entetes_pour("X@gmail.com","commercant")
     produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7, "actif":False})
