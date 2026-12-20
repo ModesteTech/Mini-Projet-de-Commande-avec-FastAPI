@@ -166,7 +166,7 @@ def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depe
         if not produit.actif:
             raise HTTPException(status_code=409, detail="Produit Indisponible a la commande")
         if(commande.quantite>produit.stock):
-            raise HTTPException(status_code=400, detail=f"Stock limitee a {produit.stock} articles")
+            raise HTTPException(status_code=409, detail=f"Stock limitee a {produit.stock} articles")
         nouvelle_commande=Commande(produit_id=produit.id , quantite=commande.quantite , prix_unitaire=produit.prix,client_id=utilisateur.id )
         session.add(nouvelle_commande)
         produit.stock-=nouvelle_commande.quantite

@@ -10,9 +10,12 @@ def test_connexion_sans_compte():
 
 def test_inscription():
     reponse = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste@gmail.com", "mot_de_passe":"1234"})
+    reponse1 = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste.com", "mot_de_passe":"1234"})
+
     assert reponse.status_code == 201
     assert reponse.json()["email"] == "modeste@gmail.com" # response.json() lit le corp de la reponse comme un dictionnaire
     assert "mot_de_passe_hash" not in reponse.json()
+    assert reponse1.status_code == 422
 
 def test_inscription_doublon():
     donnees={"nom":"Junior", "email":"JUNIOR@GMAIL.COM", "mot_de_passe":"1234"}
@@ -79,7 +82,7 @@ def test_ajout_stock_et_client_commande():
     #Client en commande 5
     A = entetes_pour("A@gmail.com")
     demande = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":5})
-    assert demande.status_code == 400
+    assert demande.status_code == 409
     assert demande.json()["detail"] == f"Stock limitee a {produit.json()["stock"]} articles"
 
     #Commercant complete ce produit a 1000
@@ -117,8 +120,8 @@ def test_gestion_stock_et_actifs(role):
     assert reponse.status_code == 403
     assert produit.json()["actif"] == True
 
-def test_suppresion_une_commande_enAttente_et_prete_par_le_client_et_commercant():
-    #Creation u produit
+def test_suppresion_une_commande_en_attente_et_prete_par_le_client_et_commercant():
+    #Creation d'un produit
     X = entetes_pour("X@gmail.com","commercant")
     produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7})
     assert produit.status_code == 201
@@ -158,3 +161,27 @@ def test_suppresion_une_commande_enAttente_et_prete_par_le_client_et_commercant(
     Xsupp = client.delete(f"/commandes/{id_command}", headers=X)
     assert Asupp.status_code == 409
     assert Xsupp.status_code == 204
+    reponse = client.get(f"/produits/{id_produit}", headers=X)
+    assert reponse.json()["stock"] == 7
+
+def test_commane_produit_innactif_et_demande_superieur_au_stock():
+    # Creation du produit
+    X = entetes_pour("X@gmail.com","commercant")
+    produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7, "actif":False})
+    assert produit.status_code == 201
+    id_produit = produit.json()["id"]
+
+    # Commande produit inactif
+    A = entetes_pour("A@gmail.com")
+    command = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":1})
+    assert command.status_code == 409
+    reponse = client.get(f"/produits/{id_produit}", headers=X)
+    assert reponse.json()["stock"] == 7
+
+    # Commande quantite superieur au stock
+    produit = client.patch(f"/produits/{id_produit}/actif", headers=X, params={"actif":True})
+    assert produit.status_code == 200
+    command = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":10})
+    assert command.status_code == 409
+    reponse = client.get(f"/produits/{id_produit}", headers=X)
+    assert reponse.json()["stock"] == 7
