@@ -117,12 +117,14 @@ def test_gestion_stock_et_actifs(role):
     assert reponse.status_code == 403
     assert produit.json()["actif"] == True
 
-def test_suppresion_une_commande_prete_par_le_client_et_commercant():
+def test_suppresion_une_commande_enAttente_et_prete_par_le_client_et_commercant():
+    #Creation u produit
     X = entetes_pour("X@gmail.com","commercant")
     produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7})
     assert produit.status_code == 201
     id_produit = produit.json()["id"]
 
+    #Passer la commande
     A = entetes_pour("A@gmail.com")
     comm = client.post("/commandes", headers= A, json={"produit_id":id_produit, "quantite":3})
     assert comm.status_code == 201
@@ -130,12 +132,28 @@ def test_suppresion_une_commande_prete_par_le_client_et_commercant():
     assert produit.json()["stock"] == 4
     id_command = comm.json()["id"]
 
+    # Suppression de la commande par client
+    comm = client.delete(f"/commandes/{id_command}", headers=A)
+    assert comm.status_code == 204
+    produit = client.get(f"/produits/{id_produit}", headers=A)
+    assert produit.json()["stock"] == 7
+
+    # Repasser la commande
+    comm = client.post("/commandes", headers= A, json={"produit_id":id_produit, "quantite":6})
+    assert comm.status_code == 201
+    produit = client.get(f"/produits/{id_produit}", headers=A)
+    assert produit.json()["stock"] == 1
+    id_command = comm.json()["id"]
+
+    #Commercant change le statut a pret
     statut = client.patch(f"/commandes/{id_command}/statut", headers=X, params={"statut":"pret"})
     assert statut.status_code == 200
-    comm = client.get(f"/commandes/{id_command}",headers=A)
-    print(comm.json())
-    assert comm.json()["statut"] == "pret"
+    assert statut.json()["statut"] == "pret"
+    produit = client.get(f"/produits/{id_produit}", headers=X)
+    assert produit.json()["stock"] == 1
+    
 
+    # Essaie de suppression par client et commercant
     Asupp = client.delete(f"/commandes/{id_command}", headers=A)
     Xsupp = client.delete(f"/commandes/{id_command}", headers=X)
     assert Asupp.status_code == 409

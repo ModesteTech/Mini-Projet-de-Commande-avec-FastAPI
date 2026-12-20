@@ -10,8 +10,7 @@
 - Le livreur ne voit aucune commande en dehors de ceux qui sont « prêtes »
 - Passer le statut des commandes supprimees a annule
 - Sur actif on a le choix sur les autres options et plus sur celle ou on se trouve deja
-- Fait bien le test avec parametre la
 
-Format de l'email invalide à l'inscription : 422.
-Produit inactif : la commande est refusée (quel code as-tu choisi ?).
-Suppression d'un produit déjà commandé : 409.
+- Format de l'email invalide à l'inscription : 422.
+- Produit inactif : la commande est refusée
+- Les clients ne doivent pas voir le stock d'un produit
