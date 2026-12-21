@@ -211,3 +211,54 @@ def test_commande_produit_innactif_et_demande_superieur_au_stock():
     assert command.status_code == 409
     reponse = client.get(f"/produits/{id_produit}", headers=X)
     assert reponse.json()["stock"] == 7
+
+def test_commercant_passe_une_commande_et_livreur_supprime_une_commande_dun_client_et_livreur_veut_recuperer_une_commande_en_attente_et_prete():
+    liv = entetes_pour("livreur@gmail.com","Livreur")
+    X = entetes_pour("X@gmail.com","Commercant")
+    A = entetes_pour("A@gmail.com")
+
+    # Commercant cree le produit 
+    produit = client.post("/produits", headers=X, json={"article":"Laptops", "prix":505000, "stock":10})
+    assert produit.json()["article"] == "Laptops"
+    assert produit.json()["stock"] == 10
+    id_produit = produit.json()["id"]
+
+    
+    # Client passe la commande
+    command = client.post("/commandes", headers=A, json={"produit_id":id_produit, "quantite":5})
+    assert command.json()["produit_id"] == id_produit
+    assert command.status_code == 201
+    assert command.json()["quantite"] == 5
+    id_command = command.json()["id"]
+    comman = client.get(f"/commandes/{id_command}", headers=A)
+    assert comman.status_code == 200
+    produit = client.get(f"/produits/{id_produit}", headers=X)
+    assert produit.json()["stock"] == 5
+
+    # Livreur veut supprimer la commande
+    reponse = client.delete(f"/commandes/{id_command}", headers= liv)
+    assert reponse.status_code == 403
+    assert reponse.json()["detail"] == "Vous n'avez pas les droits"
+    command = client.get(f"/commandes/{id_command}", headers=A)
+    assert command.status_code == 200
+    assert command.json()["quantite"] == 5
+
+    # Livreur veut recuperer une comande en attente
+    reponse = client.get(f"/commandes/{id_command}", headers=liv)
+    assert reponse.status_code == 404
+
+    # Livreur voit les commandes pretes
+    pret = client.patch(f"/commandes/{id_command}/statut", headers=X, params={"statut":"pret"})
+    assert pret.status_code == 200
+    assert pret.json()["statut"] == "pret"
+    reponse = client.get(f"/commandes/{id_command}", headers=liv)
+    assert reponse.status_code == 200
+
+    # Commercant passe la comamande
+    command = client.post(f"/commandes", headers=X, json={"produit_id":id_produit, "quantite":3})
+    assert command.status_code == 403
+    command = client.get(f"/commandes/{id_command}", headers=X)
+    assert command.json()["quantite"] == 5
+    produit = client.get(f"/produits/{id_produit}", headers=X)
+    assert produit.status_code == 200
+    assert produit.json()["stock"] == 5

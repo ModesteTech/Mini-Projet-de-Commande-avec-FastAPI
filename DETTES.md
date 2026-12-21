@@ -9,10 +9,9 @@
 - Passer le statut des commandes supprimees a annule
 - Sur actif on a le choix sur les autres options et plus sur celle ou on se trouve deja
 - Les clients ne doivent pas voir le stock d'un produit
-- Tester les comptes introuvables, la valididte et l'expiration du jeton
+- Tester la valididte et l'expiration du jeton
 - Tester reserve au client, au livreur
-- Tester que le livreur liste et affiche uniquement les commandes qui ont le statut pret
+- Tester que le livreur liste uniquement les commandes qui ont le statut pret
 - Tester que tout le monde voit seulemnt la liste des produits avec true sauf le commercant
 - Tester d'ajouter un nombre de produits negatif
 - Tester un Commercant et Client qui veulent supprimer une commande deja livree
-- Tester le livreur veut supprimer une commande
