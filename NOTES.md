@@ -6,7 +6,7 @@
 - data = { } envoie un formulaire
 - json = { } envoie du json
 - lorsque tu executes pytest -v pour le test cela execute d'abord conftest avant test_api
-- Pour savoir ce qui est deja teste: pytest --cov-main (Apres avoir installer pytest-cov)
+- Pour savoir ce qui est deja teste: pytest --cov -main (Apres avoir installer pytest-cov)
 - Pour savoir les lignes pas encore teste: pytest --cov=main --cov-report=term-missing
 
 ## Codes HTTP

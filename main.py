@@ -137,6 +137,9 @@ def afficher_une_commande(commande_id: int, utilisateur: Utilisateur = Depends(u
             resultat = session.get(Commande, commande_id)
             if resultat is None or (utilisateur.role == RoleUtilisateur.Client and Commande.client_id != utilisateur.id):
                 raise HTTPException (status_code=404, detail="Commande Introuvable")
+            if (utilisateur.role != RoleUtilisateur.Commercant and utilisateur.role != RoleUtilisateur.Client):
+                if resultat.statut == "en_attente":
+                    raise HTTPException (status_code=404, detail= "Commande introuvable")
         return resultat
 
 @app.get("/produits")
