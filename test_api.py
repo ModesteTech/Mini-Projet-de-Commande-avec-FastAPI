@@ -40,6 +40,32 @@ def test_connexion():
     sans_jeton=client.get("/moi")
     assert sans_jeton.status_code == 401
 
+def test_connexion_compte_problematique():
+    #Inscription
+    client.post("/inscription", json={"nom":"Arthur", "email":"arthur@gmail.com", "mot_de_passe":"12345678"})
+
+    # Mauvaise saisie de l'email
+    reponse = client.post("/connexion", data={"username":"arthur@gmail.fr", "password":"12345678"})
+    assert reponse.status_code == 401
+    assert reponse.json()["detail"] == "Identifiants incorrects"
+
+    # Mauvaise saisie du mot de passe
+    reponse = client.post("/connexion", data={"username":"arthur@gmail.com", "password":"1234567"})
+    assert reponse.status_code == 401
+    assert reponse.json()["detail"] == "Identifiants incorrects"
+
+    # Compte jamais cree
+    reponse = client.post("/connexion", data={"username":"Abscent@gmail.com","password":"0000"})
+    assert reponse.status_code == 401
+    assert reponse.json()["detail"] == "Identifiants incorrects"
+
+    # Connexion reussi
+    reponse = client.post("/connexion", data={"username":"arthur@gmail.com", "password":"12345678"})
+    assert reponse.status_code == 200
+    assert "access_token" in reponse.json()
+
+
+
 def entetes_pour(email, role=None): # Pour eviter d'ecrire plusieurs fonctions inscrire et connecter
     donnees={"nom":"Test", "email":email, "mot_de_passe":"12345678"}
     if role:

@@ -18,6 +18,7 @@
 - 401 : Pas authentifie
 - 403 : Tu n'a pas les droits
 - 404 : Introuvable
+- 405 : Methode non autorisees
 - 409 : Action Incompatible
 - 422 : Donnees invalides
 

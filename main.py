@@ -135,7 +135,7 @@ def lister_commander(utilisateur : Utilisateur = Depends(utilisateur_courant)):
 def afficher_une_commande(commande_id: int, utilisateur: Utilisateur = Depends(utilisateur_courant)):
         with Session(engine) as session:
             resultat = session.get(Commande, commande_id)
-            if resultat is None or (utilisateur.role == RoleUtilisateur.Client and Commande.client_id != utilisateur.id):
+            if resultat is None or (utilisateur.role == RoleUtilisateur.Client and resultat.client_id != utilisateur.id):
                 raise HTTPException (status_code=404, detail="Commande Introuvable")
             if (utilisateur.role != RoleUtilisateur.Commercant and utilisateur.role != RoleUtilisateur.Client):
                 if resultat.statut == "en_attente":
