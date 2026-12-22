@@ -153,13 +153,13 @@ def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
 @app.get("/produits/{produit_id}")
 def afficher_un_produit(produit_id : int, utilisateur : Utilisateur = Depends(utilisateur_courant) ):
     with Session(engine) as session:
-        requete=session.get(Produit, produit_id)
-        if requete is None:
+        produit=session.get(Produit, produit_id)
+        if produit is None:
             raise HTTPException(status_code=404, detail="Produit Introuvable")
         if utilisateur.role != RoleUtilisateur.Commercant:
-            if not requete.actif:
+            if not produit.actif:
                 raise HTTPException(status_code=404, detail="Produit Introuvable")
-        return requete
+        return produit
 
 @app.post("/commandes", status_code=201)
 def creer_commande(commande : CommandeCreation, utilisateur : Utilisateur = Depends(client_requis)):
@@ -199,14 +199,14 @@ def modifier_statut(commande_id : int, statut: StatutCommande):
     return commande
 
 @app.patch("/produits/{produit_id}/stock", dependencies=[Depends(commercant_requis)])
-def modifier_stock(produit_id : int, ajout_stock : int):
+def modifier_stock(produit_id : int, quantite : int):
     with Session(engine) as session:
         produit=session.get(Produit, produit_id)
         if produit is None:
             raise HTTPException(status_code=404 , detail="Produit Introuvable")
-        if (produit.stock+ajout_stock<0):
-            raise HTTPException(status_code=400, detail=f"Stock Insuffisant, stock actuel : {produit.stock}")
-        produit.stock+=ajout_stock
+        if (produit.stock+quantite<0):
+            raise HTTPException(status_code=409, detail=f"Stock Insuffisant, stock actuel : {produit.stock}")
+        produit.stock+=quantite
         session.commit()
         session.refresh(produit)
         return produit

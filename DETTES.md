@@ -2,12 +2,10 @@
 
 - Contraintes sur le mot de passe a mettre avant le deploiement
 - Tester la valididte et l'expiration du jeton
-- Tester reserve au client, au livreur
-- Tester d'ajouter un nombre de produits negatif
-- Tester un Commercant et Client qui veulent supprimer une commande deja livree
 - Pense a supprimer les utilisateurs autres que le commercant dans seed.py
 - Le livreur doit pouvoir changer le statut d'un produit
 - Le client ne voit pas le stock des produits lorsqu'il demande un produit
+
 
 ## Plus Tard
 - Condition de concurrence : Deux commandes simultannees sur le dernier article
@@ -22,3 +20,8 @@
 - Les clients ne doivent pas voir le stock d'un produit
 - Tester que le livreur liste uniquement les commandes qui ont le statut pret
 - Tester que tout le monde voit seulement la liste des produits avec true sauf le commercant
+- Lorsqu'on ajoute le meme article avec le meme prix ca incremente simplement
+- Tester la suppression d'un produit commande
+- Le client oit pouvoir modifier la quantite d'un produit commande et non livree
+- Quand le stock d'un produit passe a zero son actif passe directement a inactif
+- Tester reserve au client, au livreur

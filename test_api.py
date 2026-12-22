@@ -123,7 +123,7 @@ def test_ajout_stock_et_client_commande():
 
     #Commercant complete ce produit a 1000
     ajout = 1000 - produit.json()['stock']
-    reponse = client.patch(f"/produits/{id_produit}/stock", headers=X, params={"produit_id":id_produit, "ajout_stock":ajout}) #"produit":id_produit n'est pas obligatoire comme il est deja dans les parametres de requetes
+    reponse = client.patch(f"/produits/{id_produit}/stock", headers=X, params={"produit_id":id_produit, "quantite":ajout}) #"produit":id_produit n'est pas obligatoire comme il est deja dans les parametres de requetes
     assert reponse.status_code == 200
     assert reponse.json()["id"] == id_produit
 
@@ -326,3 +326,26 @@ def test_commercant_et_client_supprimes_commande_livree():
     assert ClientSupp.json()["detail"] == CommerSupp.json()["detail"] == "Cette commande est deja livree"
     verif = client.get(f"/commandes/{id_command}", headers=A)
     assert "produit_id" in verif.json()
+
+def test_diminution_du_stock_du_produit_en_dessous_du_stock():
+    X = entetes_pour("X@gmail.com","commercant")
+    
+    # Commercant cree le produit
+    produit = client.post("/produits", headers=X, json={"article":"Telephones", "prix": 55000, "stock":50})
+    assert produit.status_code == 201
+    assert produit.json()["article"] == "Telephones"
+    id_produit = produit.json()["id"]
+
+    # Commercant diminue le stock
+    diminue = client.patch(f"/produits/{id_produit}/stock", headers=X, params={"quantite":-27})
+    assert diminue.status_code ==200
+    reponse = client.get(f"/produits/{id_produit}",headers=X)
+    assert reponse.status_code == 200
+    assert reponse.json()["stock"] == 23
+
+    # Commercant diminue le stock en dessous du reste
+    diminue = client.patch(f"/produits/{id_produit}/stock", headers=X, params={"quantite":-30})
+    assert diminue.status_code ==409
+    reponse = client.get(f"/produits/{id_produit}",headers=X)
+    assert reponse.status_code == 200
+    assert reponse.json()["stock"] == 23
