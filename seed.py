@@ -4,11 +4,12 @@ from main import engine, Produit, Utilisateur, hasher_mot_de_passe
 from dotenv import load_dotenv
 
 load_dotenv()
-COMMERCANT_EMAIL=os.getenv("COMMERCANT_EMAIL")
-COMMERCANT_PASSWORD=os.getenv("COMMERCANT_PASSWORD")
-mot_de_passe_hash = hasher_mot_de_passe(COMMERCANT_PASSWORD)
 
-CompteCommercant = Utilisateur(nom="Commercant",email="COMMERCANT_EMAIL",mot_de_passe_hash=mot_de_passe_hash,role="Commercant",)
+COMMERCANT_EMAIL=os.getenv("COMMERCANT_EMAIL").strip().lower()
+COMMERCANT_PASSWORD=os.getenv("COMMERCANT_PASSWORD")
+mot_de_passe_hasher = hasher_mot_de_passe(COMMERCANT_PASSWORD)
+
+CompteCommercant = Utilisateur(nom="Commercant",email=COMMERCANT_EMAIL,mot_de_passe_hash=mot_de_passe_hasher,role="commercant",)
 
 
 produits = [

@@ -3,8 +3,6 @@
 - Contraintes sur le mot de passe a mettre avant le deploiement
 - Tester la valididte et l'expiration du jeton
 - Pense a supprimer les utilisateurs autres que le commercant dans seed.py
-- Le livreur doit pouvoir changer le statut d'un produit
-- Le client ne voit pas le stock des produits lorsqu'il demande un produit
 
 
 ## Plus Tard
@@ -25,3 +23,4 @@
 - Le client oit pouvoir modifier la quantite d'un produit commande et non livree
 - Quand le stock d'un produit passe a zero son actif passe directement a inactif
 - Tester reserve au client, au livreur
+- Le livreur doit pouvoir changer le statut d'un produit de pret a livree

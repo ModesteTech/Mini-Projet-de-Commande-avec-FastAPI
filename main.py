@@ -114,7 +114,10 @@ class CommandesResponse(SQLModel):
     prix_unitaire : float
     statut : StatutCommande
     produit_id : int
-   
+
+class ProduitsResponsePublic(SQLModel):
+    article : str
+    prix : float
  
 engine=create_engine(os.getenv("DATABASE_URL")) # connexion du code avec la base de donnee
 SQLModel.metadata.create_all(engine) # creation des tables declarees avec table=True
@@ -143,12 +146,14 @@ def afficher_une_commande(commande_id: int, utilisateur: Utilisateur = Depends(u
 
 @app.get("/produits")
 def lister_produits(utilisateur : Utilisateur=Depends(utilisateur_courant)):
+    model = Produit
     with Session(engine) as session:
         requete=select(Produit)
         if utilisateur.role != RoleUtilisateur.Commercant:
             requete=select(Produit).where(Produit.actif==True)
+            model = ProduitsResponsePublic
         produits=session.exec(requete).all()
-        return produits
+        return (model.model_validate(produit) for produit in produits) 
 
 @app.get("/produits/{produit_id}")
 def afficher_un_produit(produit_id : int, utilisateur : Utilisateur = Depends(utilisateur_courant) ):
@@ -159,6 +164,7 @@ def afficher_un_produit(produit_id : int, utilisateur : Utilisateur = Depends(ut
         if utilisateur.role != RoleUtilisateur.Commercant:
             if not produit.actif:
                 raise HTTPException(status_code=404, detail="Produit Introuvable")
+            return ProduitsResponsePublic.model_validate(produit)
         return produit
 
 @app.post("/commandes", status_code=201)
