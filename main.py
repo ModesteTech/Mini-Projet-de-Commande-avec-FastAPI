@@ -98,7 +98,7 @@ class Utilisateur(SQLModel, table=True):
 class UtilisateurCreation(SQLModel):
     nom : str
     email : EmailStr = Field(unique=True)
-    mot_de_passe : str
+    mot_de_passe : str = Field(min_length=8, max_length=256)
 
 class UtilisateurPublic(SQLModel):
     nom : str

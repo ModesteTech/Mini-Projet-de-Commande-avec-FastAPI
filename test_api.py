@@ -9,16 +9,18 @@ def test_connexion_sans_compte():
     assert reponse.status_code == 401 # ceci doit etre vrai sinon le test echoue
 
 def test_inscription():
-    reponse = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste@gmail.com", "mot_de_passe":"1234"})
-    reponse1 = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste.com", "mot_de_passe":"1234"})
+    reponse = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste@gmail.com", "mot_de_passe":"12340000"})
+    reponse1 = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste.com", "mot_de_passe":"12340000"})
+    reponse2 = client.post("/inscription", json={"nom":"Modeste", "email":"Modeste@gmail.com", "mot_de_passe":"1234"})
 
     assert reponse.status_code == 201
     assert reponse.json()["email"] == "modeste@gmail.com" # response.json() lit le corp de la reponse comme un dictionnaire
     assert "mot_de_passe_hash" not in reponse.json()
     assert reponse1.status_code == 422
+    assert reponse2.status_code == 422
 
 def test_inscription_doublon():
-    donnees={"nom":"Junior", "email":"JUNIOR@GMAIL.COM", "mot_de_passe":"1234"}
+    donnees={"nom":"Junior", "email":"JUNIOR@GMAIL.COM", "mot_de_passe":"00001234"}
     reponse = client.post("/inscription", json=donnees)
     assert reponse.status_code == 201
     assert reponse.json()["email"] == 'junior@gmail.com'
@@ -49,13 +51,13 @@ def test_connexion_compte_problematique():
     assert reponse.status_code == 401
     assert reponse.json()["detail"] == "Identifiants incorrects"
 
-    # Mauvaise saisie du mot de passe
+    #  Mauvaise saisie mot de passe
     reponse = client.post("/connexion", data={"username":"arthur@gmail.com", "password":"1234567"})
     assert reponse.status_code == 401
     assert reponse.json()["detail"] == "Identifiants incorrects"
 
     # Compte jamais cree
-    reponse = client.post("/connexion", data={"username":"Abscent@gmail.com","password":"0000"})
+    reponse = client.post("/connexion", data={"username":"Abscent@gmail.com","password":"00000000"})
     assert reponse.status_code == 401
     assert reponse.json()["detail"] == "Identifiants incorrects"
 
@@ -80,7 +82,7 @@ def entetes_pour(email, role=None): # Pour eviter d'ecrire plusieurs fonctions i
     return {"Authorization": f"Bearer {reponse.json()['access_token']}"}
 
 def test_inscription_ignore_le_role():
-    reponse = client.post("/inscription", json={"nom":"Russe", "email":"russe@gmail.com", "mot_de_passe":"9999","role":"commercant"}) #on ignore role en silence
+    reponse = client.post("/inscription", json={"nom":"Russe", "email":"russe@gmail.com", "mot_de_passe":"99999999","role":"commercant"}) #on ignore role en silence
     assert reponse.status_code == 201
     assert reponse.json()["role"] == "client"
 

@@ -1,7 +1,6 @@
 # DETTES
 
-- Contraintes sur le mot de passe a mettre avant le deploiement
-- Tester la valididte et l'expiration du jeton
+## A faires
 - Pense a supprimer les utilisateurs autres que le commercant dans seed.py
 
 
