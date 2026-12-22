@@ -6,6 +6,8 @@
 - Tester d'ajouter un nombre de produits negatif
 - Tester un Commercant et Client qui veulent supprimer une commande deja livree
 - Pense a supprimer les utilisateurs autres que le commercant dans seed.py
+- Le livreur doit pouvoir changer le statut d'un produit
+- Le client ne voit pas le stock des produits lorsqu'il demande un produit
 
 ## Plus Tard
 - Condition de concurrence : Deux commandes simultannees sur le dernier article

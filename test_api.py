@@ -64,8 +64,6 @@ def test_connexion_compte_problematique():
     assert reponse.status_code == 200
     assert "access_token" in reponse.json()
 
-
-
 def entetes_pour(email, role=None): # Pour eviter d'ecrire plusieurs fonctions inscrire et connecter
     email = email.strip().lower()
     if role is not None:
@@ -296,3 +294,35 @@ def test_inscription_livreur_par_un_non_connecte_client_et_un_commercant():
     livreur = client.post("/creelivreurs", headers=X, json={"nom":"Nomlivreur1", "email":"emaillivreur@gmail.com", "mot_de_passe":"passwordlivreur1"})
     assert livreur.status_code == 409
     assert livreur.json()["detail"] == "Email existant"
+
+def test_commercant_et_client_supprimes_commande_livree():
+    X = entetes_pour("X@gmail.com","commercant")
+    A = entetes_pour("A@gmail.com")
+
+    # Commercant cree le produit
+    produit = client.post("/produits", headers=X, json={"article":"Telephones", "prix": 55000, "stock":50})
+    assert produit.status_code == 201
+    assert produit.json()["article"] == "Telephones"
+    id_produit = produit.json()["id"]
+
+    # Client commande le produit
+    command = client.post("/commandes", headers=A, json={"produit_id":id_produit,"quantite":2})
+    assert command.status_code == 201
+    assert command.json()["produit_id"] == id_produit
+    id_command = command.json()["id"]
+    reponse = client.get(f"/produits/{id_produit}", headers=A)
+    assert reponse.json()["stock"] == 48
+
+    # Commercant livre le produit
+    livre = client.patch(f"/commandes/{id_command}/statut", headers=X, params={"statut":"livre"})
+    assert livre.status_code == 200
+    reponse = client.get(f"/commandes/{id_command}", headers=A)
+    assert reponse.json()["statut"] == "livre"
+
+    # Commercant et client essaies de supprimer la commande
+    ClientSupp = client.delete(f"/commandes/{id_command}", headers=A)
+    CommerSupp = client.delete(f"/commandes/{id_command}", headers=X)
+    assert ClientSupp.status_code == CommerSupp.status_code == 409
+    assert ClientSupp.json()["detail"] == CommerSupp.json()["detail"] == "Cette commande est deja livree"
+    verif = client.get(f"/commandes/{id_command}", headers=A)
+    assert "produit_id" in verif.json()
