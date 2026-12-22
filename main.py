@@ -260,11 +260,25 @@ def inscription(utilisateur : UtilisateurCreation):
         if existant is not None:
             raise HTTPException(status_code=409, detail="Cet email existe deja") #action incompatible avec l'etat actuel
         mot_de_passe_hacher=hasher_mot_de_passe(utilisateur.mot_de_passe)
-        nouvel_utilisateur=Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hacher)
-        session.add(nouvel_utilisateur)
+        nouveau_client=Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hacher)
+        session.add(nouveau_client)
         session.commit()
-        session.refresh(nouvel_utilisateur)
-    return nouvel_utilisateur
+        session.refresh(nouveau_client)
+    return nouveau_client
+
+@app.post("/livreurs", dependencies = [Depends(commercant_requis)], response_model=UtilisateurPublic, status_code=201)
+def incription_Livreur(utilisateur : UtilisateurCreation):
+    email = utilisateur.email.strip().lower()
+    with Session(engine) as session:
+        existant = session.exec(select(Utilisateur).where(Utilisateur.email == email)).first()
+        if existant is not None:
+            raise HTTPException(status_code=409, detail="Email existant")
+        mot_de_passe_hasher = hasher_mot_de_passe(utilisateur.mot_de_passe)
+        nouveau_livreur = Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hasher, role="livreur")
+        session.add(nouveau_livreur)
+        session.commit()
+        session.refresh(nouveau_livreur)
+    return nouveau_livreur
 
 @app.post("/connexion")
 def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
