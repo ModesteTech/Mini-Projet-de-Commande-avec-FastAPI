@@ -28,7 +28,7 @@ def verifier_mot_de_passe(mot_de_passe,empreinte):
 def utilisateur_courant(jeton: str=Depends(schema)):
     try:
         contenu=jwt.decode(jeton,SECRET_KEY, algorithms=["HS256"]) #verifie la signature et l'expiration
-    except jwt.PyJWKError:
+    except (jwt.PyJWTError):
         raise HTTPException(status_code=401, detail="Jeton invalide ou expire")
     with Session(engine) as session:
         utilisateur=session.get(Utilisateur, contenu["sub"])

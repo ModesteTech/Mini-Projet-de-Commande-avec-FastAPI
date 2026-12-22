@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from main import app,Session,engine,Utilisateur,hasher_mot_de_passe,select
+from main import app,Session,engine,Utilisateur,hasher_mot_de_passe,select,SECRET_KEY,jwt,datetime,timedelta,timezone
 import pytest
 
 client = TestClient(app)
@@ -174,13 +174,13 @@ def test_suppresion_une_commande_en_attente_et_prete_par_le_client_et_commercant
     # Suppression de la commande par client
     comm = client.delete(f"/commandes/{id_command}", headers=A)
     assert comm.status_code == 204
-    produit = client.get(f"/produits/{id_produit}", headers=A)
+    produit = client.get(f"/produits/{id_produit}", headers=X)
     assert produit.json()["stock"] == 7
 
     # Repasser la commande
     comm = client.post("/commandes", headers= A, json={"produit_id":id_produit, "quantite":6})
     assert comm.status_code == 201
-    produit = client.get(f"/produits/{id_produit}", headers=A)
+    produit = client.get(f"/produits/{id_produit}", headers=X)
     assert produit.json()["stock"] == 1
     id_command = comm.json()["id"]
 
@@ -310,7 +310,7 @@ def test_commercant_et_client_supprimes_commande_livree():
     assert command.status_code == 201
     assert command.json()["produit_id"] == id_produit
     id_command = command.json()["id"]
-    reponse = client.get(f"/produits/{id_produit}", headers=A)
+    reponse = client.get(f"/produits/{id_produit}", headers=X)
     assert reponse.json()["stock"] == 48
 
     # Commercant livre le produit
@@ -349,3 +349,22 @@ def test_diminution_du_stock_du_produit_en_dessous_du_stock():
     reponse = client.get(f"/produits/{id_produit}",headers=X)
     assert reponse.status_code == 200
     assert reponse.json()["stock"] == 23
+
+def fabriquer_jeton(sub, minutes, cle=None):
+    contenu={
+        "sub":sub,
+        "role":"client",
+        "exp": datetime.now(timezone.utc)+timedelta(minutes=minutes)
+    }
+    jeton = jwt.encode(contenu,cle or SECRET_KEY,algorithm="HS256")
+    return jeton
+
+@pytest.mark.parametrize("jeton",[
+    fabriquer_jeton("1",-5),
+    fabriquer_jeton("1",30,"Mauvaise cle de test de minimum 32 caracteres"),
+    "je teste",
+    fabriquer_jeton("9999",30)
+])
+def test_jeton(jeton):
+    reponse = client.get("/moi",headers={"Authorization":f"Bearer {jeton}"})
+    assert reponse.status_code == 401
