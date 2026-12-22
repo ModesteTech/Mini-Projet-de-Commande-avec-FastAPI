@@ -99,7 +99,6 @@ class UtilisateurCreation(SQLModel):
     nom : str
     email : EmailStr = Field(unique=True)
     mot_de_passe : str
-    role : RoleUtilisateur = RoleUtilisateur.Client
 
 class UtilisateurPublic(SQLModel):
     nom : str
@@ -261,7 +260,7 @@ def inscription(utilisateur : UtilisateurCreation):
         if existant is not None:
             raise HTTPException(status_code=409, detail="Cet email existe deja") #action incompatible avec l'etat actuel
         mot_de_passe_hacher=hasher_mot_de_passe(utilisateur.mot_de_passe)
-        nouvel_utilisateur=Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hacher, role=utilisateur.role)
+        nouvel_utilisateur=Utilisateur(nom=utilisateur.nom, email=email, mot_de_passe_hash=mot_de_passe_hacher)
         session.add(nouvel_utilisateur)
         session.commit()
         session.refresh(nouvel_utilisateur)

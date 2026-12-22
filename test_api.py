@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from main import app
+from main import app,Session,engine,Utilisateur,hasher_mot_de_passe,select
 import pytest
 
 client = TestClient(app)
@@ -67,12 +67,24 @@ def test_connexion_compte_problematique():
 
 
 def entetes_pour(email, role=None): # Pour eviter d'ecrire plusieurs fonctions inscrire et connecter
-    donnees={"nom":"Test", "email":email, "mot_de_passe":"12345678"}
-    if role:
-        donnees["role"]=role
-    client.post("/inscription",json=donnees)
+    email = email.strip().lower()
+    if role is not None:
+        with Session(engine) as session:
+            existant = session.exec(select(Utilisateur).where(Utilisateur.email==email)).first()
+            if existant is None:
+                session.add(Utilisateur(nom="TestNonClient",email=email,mot_de_passe_hash=hasher_mot_de_passe("12345678"),role=role))
+                session.commit()
+    else:
+        donnees={"nom":"TestClient", "email":email, "mot_de_passe":"12345678"}
+        client.post("/inscription",json=donnees)
     reponse = client.post("/connexion", data={"username":email, "password":"12345678"})
+    assert reponse.status_code == 200, reponse.text
     return {"Authorization": f"Bearer {reponse.json()['access_token']}"}
+
+def test_inscription_ignore_le_role():
+    reponse = client.post("/inscription", json={"nom":"Russe", "email":"russe@gmail.com", "mot_de_passe":"9999","role":"commercant"}) #on ignore role en silence
+    assert reponse.status_code == 201
+    assert reponse.json()["role"] == "client"
 
 def test_un_client_ne_voit_pas_la_commande_un_autre():
     X = entetes_pour("X@gmail.com","commercant")

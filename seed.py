@@ -1,5 +1,15 @@
+import os
 from sqlmodel import Session
 from main import engine, Produit, Utilisateur, hasher_mot_de_passe
+from dotenv import load_dotenv
+
+load_dotenv()
+COMMERCANT_EMAIL=os.getenv("COMMERCANT_EMAIL")
+COMMERCANT_PASSWORD=os.getenv("COMMERCANT_PASSWORD")
+mot_de_passe_hash = hasher_mot_de_passe(COMMERCANT_PASSWORD)
+
+CompteCommercant = Utilisateur(nom="Commercant",email="COMMERCANT_EMAIL",mot_de_passe_hash=mot_de_passe_hash,role="Commercant",)
+
 
 produits = [
     Produit(article="Telephone", prix=65000,stock=15),
@@ -23,6 +33,7 @@ utilisateurs = [
 ]
 
 with Session(engine) as session:
+    session.add(CompteCommercant)
     session.add_all(produits)
     session.add_all(utilisateurs)
     session.commit()
