@@ -11,7 +11,8 @@
 - Tester la valididte et l'expiration du jeton
 - Tester reserve au client, au livreur
 - Tester que le livreur liste uniquement les commandes qui ont le statut pret
-- Tester que tout le monde voit seulemnt la liste des produits avec true sauf le commercant
+- Tester que tout le monde voit seulement la liste des produits avec true sauf le commercant
 - Tester d'ajouter un nombre de produits negatif
 - Tester un Commercant et Client qui veulent supprimer une commande deja livree
 - Pense a supprimer les utilisateurs autres que le commercant dans seed.py
+- incription client et Livreur ont une meme logique a simplifier plus tard

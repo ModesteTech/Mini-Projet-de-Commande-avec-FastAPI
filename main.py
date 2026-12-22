@@ -38,17 +38,17 @@ def utilisateur_courant(jeton: str=Depends(schema)):
 
 def commercant_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
     if utilisateur.role != RoleUtilisateur.Commercant:
-        raise HTTPException(status_code=403, detail="Reserves aux commercant")
+        raise HTTPException(status_code=403, detail="Reserve aux commercants")
     return utilisateur
 
 def client_requis(utilisateur : Utilisateur = Depends(utilisateur_courant)):
     if utilisateur.role != RoleUtilisateur.Client:
-        raise HTTPException(status_code=403, detail="Reserves aux clients")
+        raise HTTPException(status_code=403, detail="Reserve aux clients")
     return utilisateur
 
 def livreur_requis(utilisateur: Utilisateur=Depends(utilisateur_courant)):
     if utilisateur.role != RoleUtilisateur.Livreur:
-        raise HTTPException(status_code=403, detail="Reserves aux Livreur")
+        raise HTTPException(status_code=403, detail="Reserve aux Livreurs")
     return utilisateur
 
 app=FastAPI()
@@ -266,7 +266,7 @@ def inscription(utilisateur : UtilisateurCreation):
         session.refresh(nouveau_client)
     return nouveau_client
 
-@app.post("/livreurs", dependencies = [Depends(commercant_requis)], response_model=UtilisateurPublic, status_code=201)
+@app.post("/creelivreurs", dependencies = [Depends(commercant_requis)], response_model=UtilisateurPublic, status_code=201)
 def incription_Livreur(utilisateur : UtilisateurCreation):
     email = utilisateur.email.strip().lower()
     with Session(engine) as session:

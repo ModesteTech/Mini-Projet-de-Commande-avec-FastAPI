@@ -225,8 +225,8 @@ def test_commande_produit_innactif_et_demande_superieur_au_stock():
     assert reponse.json()["stock"] == 7
 
 def test_commercant_passe_une_commande_et_livreur_supprime_une_commande_dun_client_et_livreur_veut_recuperer_une_commande_en_attente_et_prete():
-    liv = entetes_pour("livreur@gmail.com","Livreur")
-    X = entetes_pour("X@gmail.com","Commercant")
+    liv = entetes_pour("livreur@gmail.com","livreur")
+    X = entetes_pour("X@gmail.com","commercant")
     A = entetes_pour("A@gmail.com")
 
     # Commercant cree le produit 
@@ -274,3 +274,25 @@ def test_commercant_passe_une_commande_et_livreur_supprime_une_commande_dun_clie
     produit = client.get(f"/produits/{id_produit}", headers=X)
     assert produit.status_code == 200
     assert produit.json()["stock"] == 5
+
+def test_inscription_livreur_par_un_non_connecte_client_et_un_commercant():
+    # Creation d'un livreur par une personne non connecte
+    livreur = client.post("/creelivreurs", json={"nom":"Nomlivreur", "email":"emaillivreur@gmail.com", "mot_de_passe":"passwordlivreur"})
+    assert livreur.status_code == 401
+
+    # Creation d'un livreur par un client
+    A = entetes_pour("A@gmail.com")
+    livreur = client.post("/creelivreurs", headers=A, json={"nom":"Nomlivreur", "email":"emaillivreur@gmail.com", "mot_de_passe":"passwordlivreur"})
+    assert livreur.status_code == 403
+    assert livreur.json()["detail"] == "Reserve aux commercants"
+
+    # Creation d'un livreur par un commercant
+    X = entetes_pour("X@gmail.com","commercant")
+    livreur = client.post("/creelivreurs", headers=X, json={"nom":"Nomlivreur", "email":"emaillivreur@gmail.com", "mot_de_passe":"passwordlivreur"})
+    assert livreur.status_code == 201
+    assert livreur.json()["role"] == "livreur"
+
+    # Conflit d'email lors de la creation d'un livreur
+    livreur = client.post("/creelivreurs", headers=X, json={"nom":"Nomlivreur1", "email":"emaillivreur@gmail.com", "mot_de_passe":"passwordlivreur1"})
+    assert livreur.status_code == 409
+    assert livreur.json()["detail"] == "Email existant"
