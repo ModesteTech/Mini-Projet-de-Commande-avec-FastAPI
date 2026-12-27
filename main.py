@@ -160,7 +160,7 @@ def afficher_un_produit(produit_id : int, utilisateur : Utilisateur = Depends(ut
     with Session(engine) as session:
         produit=session.get(Produit, produit_id)
         if produit is None:
-            raise HTTPException(status_code=400, detail="Produit Introuvable")
+            raise HTTPException(status_code=404, detail="Produit Introuvable")
         if utilisateur.role != RoleUtilisateur.Commercant:
             if not produit.actif:
                 raise HTTPException(status_code=404, detail="Produit Introuvable")

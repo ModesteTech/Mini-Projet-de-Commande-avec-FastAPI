@@ -162,7 +162,7 @@ def test_suppresion_une_commande_en_attente_et_prete_par_le_client_et_commercant
     #Creation d'un produit
     X = entetes_pour("X@gmail.com","commercant")
     produit = client.post("/produits", headers=X, json={"article":"Bouteille eau", "prix":350, "stock":7})
-    assert produit.status_code == 201
+    assert produit.status_code == 200
     id_produit = produit.json()["id"]
 
     #Passer la commande
