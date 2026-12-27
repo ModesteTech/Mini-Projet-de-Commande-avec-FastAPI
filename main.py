@@ -303,4 +303,4 @@ def connexion(formulaire : OAuth2PasswordRequestForm=Depends()):
 
 @app.get("/moi", dependencies=[Depends(utilisateur_courant)])
 def moi(utilisateur: Utilisateur = Depends(utilisateur_courant)):
-    return utilisateur
+    return utilisateur 
